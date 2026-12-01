@@ -1,0 +1,157 @@
+# FusionCore config for Mowberry
+#
+# Fuses:  BNO085 IMU (/imu/data), wheel odometry (/odom/unfiltered) from
+#         linorobot2_hardware, and ZED-F9P RTK fixes (/fix, sensor_msgs/NavSatFix
+#         from ublox_nav_sat_fix_hp_node).
+# Output: /fusion/odom (100 Hz), /fusion/pose, TF odom -> base_footprint
+#         (only when publish.tf is true; see the launch file's publish_tf arg).
+#
+# Starting point: fusioncore_ros/config/rowcrop_rtk.yaml (RTK GNSS, long straight
+# rows) plus bno085_custom.yaml (IMU noise). Not field-validated yet: record bags
+# and check /fusion/debug/gnss_status and /fusion/debug/filter_health.
+
+fusioncore:
+  ros__parameters:
+    # linorobot2 uses base_footprint as the robot base frame (firmware odom
+    # child_frame_id and robot_localization's base_link_frame both use it).
+    base_frame: base_footprint
+    odom_frame: odom
+    publish_rate: 100.0
+    publish.force_2d: true
+    # publish.tf is set by the launch file (publish_tf arg), not here.
+
+    motion_model: "DifferentialDrive"
+
+    # ---------------------------------------------------------------
+    # Input topics
+    # ---------------------------------------------------------------
+    imu.topic: "/imu/data"
+    encoder.topic: "/odom/unfiltered"
+    gnss.fix_topic: "/fix"
+    gnss.use_gps_fix: false          # NavSatFix, not gps_msgs/GPSFix
+
+    # ---------------------------------------------------------------
+    # GNSS: ZED-F9P RTK
+    # ---------------------------------------------------------------
+    gnss.base_noise_xy: 0.05         # m, a floor; adaptive noise raises it
+    gnss.base_noise_z: 0.10          # m
+
+    # IMPORTANT: ublox_nav_sat_fix_hp_node never reports STATUS_GBAS_FIX. Any
+    # differential solution (RTK fixed or float) is published as
+    # STATUS_SBAS_FIX, which FusionCore maps to DGPS (2). Requiring 3 or 4 here
+    # would reject every fix. Float vs fixed shows up only in the covariance
+    # the node copies from UBX-NAV-COV, which FusionCore uses directly.
+    # 1=GPS, 2=DGPS, 3=RTK_FLOAT, 4=RTK_FIXED
+    gnss.min_fix_type: 2
+    gnss.max_hdop: 5.0
+    # NavSatFix carries no satellite count; FusionCore substitutes a fixed 4,
+    # so anything above 4 rejects every fix.
+    gnss.min_satellites: 4
+
+    # Floor on what the receiver may claim (m). RTK fixed really is ~1-2 cm.
+    gnss.min_sigma_xy: 0.02
+    gnss.min_sigma_z: 0.05
+
+    # Continuity gate: off until measured. Record a bag, then run
+    #   python3 tools/nis_from_bag.py <bag> --json   (in the fusioncore repo)
+    # and set this comfortably above the p99 fix-to-fix residual
+    # (expect < 0.5 m on RTK fixed).
+    # gnss.continuity_max_m: 0.0
+
+    # Antenna position relative to base_footprint (x fwd, y left, z up), metres.
+    # TODO: MEASURE AND SET THESE. A wrong lever arm shows up as heading error
+    # that grows with turn rate. Explicit values (even 0.0) are used as-is.
+    # Alternative: delete these three lines and FusionCore resolves the arm
+    # from TF base_footprint -> "ubx" (the NavSatFix frame_id), which needs a
+    # ubx link added to the URDF first.
+    gnss.lever_arm_x: 0.0
+    gnss.lever_arm_y: 0.0
+    gnss.lever_arm_z: 0.0
+
+    gnss.heading_topic: ""
+    gnss.fix2_topic: ""
+
+    # Physical plausibility gate: max_speed * gap + margin.
+    # TODO: set to Mowberry's real top speed (linorobot2 max linear vel).
+    gnss.max_speed: 1.0              # m/s
+    gnss.max_speed_margin: 1.0       # m; tighter than rowcrop's 5 m since we run RTK
+
+    # Single-antenna heading from direction of travel. Mowing speed is slow, so
+    # lower min_speed / min_dist so heading locks in during the first straight
+    # run after startup.
+    gnss.track_heading_enabled: true
+    gnss.track_heading_min_speed: 0.15    # m/s
+    gnss.track_heading_max_yaw_rate: 0.3  # rad/s
+    gnss.track_heading_min_dist: 3.0      # m
+
+    # ---------------------------------------------------------------
+    # Outlier rejection and coast
+    # ---------------------------------------------------------------
+    outlier_rejection: true
+    outlier_threshold_gnss: 16.27    # chi2(3, 0.999)
+    outlier_threshold_imu:  15.09    # chi2(6, 0.999)
+    outlier_threshold_enc:  11.34    # chi2(3, 0.999)
+    outlier_threshold_hdg:  10.83
+
+    gnss.coast_n: 5
+    gnss.coast_min_gap_s: 1.0
+    gnss.coast_q_factor: 20.0
+
+    # ---------------------------------------------------------------
+    # IMU: BNO085
+    # ---------------------------------------------------------------
+    # frame_id comes from the message ("imu_link" from linorobot2_hardware);
+    # FusionCore looks up base_footprint -> imu_link from the URDF.
+    imu.has_magnetometer: false      # mag next to the drive motors: leave off
+    imu.gyro_noise: 0.005            # rad/s
+    imu.accel_noise: 0.15            # m/s^2, mower deck vibration
+    imu.remove_gravitational_acceleration: false
+    magnetometer.enabled: false
+
+    # ---------------------------------------------------------------
+    # Wheel odometry
+    # ---------------------------------------------------------------
+    # Loosen vel_noise if wheels slip on wet grass.
+    encoder.vel_noise: 0.05          # m/s
+    encoder.yaw_noise: 0.02          # rad/s
+
+    # ---------------------------------------------------------------
+    # Adaptive noise
+    # ---------------------------------------------------------------
+    adaptive.imu: true
+    adaptive.encoder: true
+    adaptive.gnss: true
+    adaptive.window: 50
+    adaptive.alpha: 0.01
+    adaptive.ground_constraint: true
+
+    # ---------------------------------------------------------------
+    # Process noise
+    # ---------------------------------------------------------------
+    ukf.q_position: 0.01
+    ukf.q_orientation: 1.0e-9
+    ukf.q_velocity: 0.1
+    ukf.q_angular_vel: 0.1
+    ukf.q_acceleration: 1.0
+    ukf.q_gyro_bias: 1.0e-5
+    ukf.q_accel_bias: 1.0e-5
+    ukf.q_encoder_wz_bias: 1.0e-7
+
+    # ---------------------------------------------------------------
+    # Frames and fixed origin
+    # ---------------------------------------------------------------
+    # Fixed origin so the odom frame is identical every boot and lawn
+    # boundaries / swaths stored in it stay valid. reference.x/y/z are in
+    # output.crs units (ECEF metres, WGS84), converted from the same origin
+    # used by gps_xy_node / gps_to_local_map_pose in zedf9p_ntrip.launch.py:
+    #   lat 33.15777543, lon -96.93730808, alt 169.54
+    # NOTE: NavSatFix altitude from the ublox node is ellipsoidal height. If
+    # 169.54 is MSL height, the ENU z will read ~26 m off (geoid offset). With
+    # force_2d this does not affect x/y. Recompute if you change the origin.
+    input.gnss_crs: "EPSG:4326"
+    output.crs: "EPSG:4978"
+    output.convert_to_enu_at_reference: true
+    reference.use_first_fix: false
+    reference.x: -645594.4599
+    reference.y: -5305934.5721
+    reference.z: 3468713.4723
