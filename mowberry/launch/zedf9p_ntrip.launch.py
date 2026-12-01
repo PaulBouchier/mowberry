@@ -89,8 +89,8 @@ def generate_launch_description():
             {'DEVICE_SERIAL_STRING': device_serial_string},
             {'FRAME_ID': frame_id},
             {'CFG_USBOUTPROT_NMEA': False},
-            {'CFG_RATE_MEAS': 10},
-            {'CFG_RATE_NAV': 100},
+            {'CFG_RATE_MEAS': 100},   # measurement period in ms (100 ms = 10 Hz)
+            {'CFG_RATE_NAV': 1},      # nav solutions per measurement
             {'CFG_MSGOUT_UBX_NAV_HPPOSLLH_USB': 1},
             {'CFG_MSGOUT_UBX_NAV_STATUS_USB': 5},
             {'CFG_MSGOUT_UBX_NAV_COV_USB': 1},
@@ -145,6 +145,21 @@ def generate_launch_description():
       remappings=[("gps/fix", "fix"), ("gps/xy", "gps/zedf9p_xy")]
   )
 
+  # gps_to_local_map_pose: same XY conversion as gps_xy_node, plus heading derived from
+  # GPS motion, published as PoseStamped on /map_pose for scripted_bot_driver move servers
+  gps_to_local_map_pose_node = Node(
+      package='mowberry',
+      executable='gps_to_local_map_pose',
+      name='gps_to_local_map_pose',
+      output='screen',
+      parameters=[{
+          'origin_lat': 33.15777543,
+          'origin_lon': -96.93730808,
+          'origin_alt': 169.54
+      }],
+      remappings=[("gps/fix", "fix")]
+  )
+
   # Launch file: ntrip_client ntrip_client_launch.py
   # Command: ros2 launch ntrip_client ntrip_client_launch.py host:=rtk2go.com port:=2101 mountpoint:=LittleElm_L1L5 username:=paul.bouchier@gmail.com password:=none authenticate:=true send_nmea:=false
   ntrip_client_launch = IncludeLaunchDescription(
@@ -174,6 +189,7 @@ def generate_launch_description():
     ntrip_authenticate_arg,
     ntrip_send_nmea_arg,
     zedf9p_gps_xy_node,
+    gps_to_local_map_pose_node,
     ntrip_client_launch,
     log_level_arg,
     device_family_arg,
