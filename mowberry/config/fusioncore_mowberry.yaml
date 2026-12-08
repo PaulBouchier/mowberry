@@ -64,16 +64,16 @@ fusioncore:
     # Alternative: delete these three lines and FusionCore resolves the arm
     # from TF base_footprint -> "ubx" (the NavSatFix frame_id), which needs a
     # ubx link added to the URDF first.
-    gnss.lever_arm_x: 0.0
+    gnss.lever_arm_x: 0.03
     gnss.lever_arm_y: 0.0
-    gnss.lever_arm_z: 0.0
+    gnss.lever_arm_z: 0.330
 
     gnss.heading_topic: ""
     gnss.fix2_topic: ""
 
     # Physical plausibility gate: max_speed * gap + margin.
     # TODO: set to Mowberry's real top speed (linorobot2 max linear vel).
-    gnss.max_speed: 1.0              # m/s
+    gnss.max_speed: 0.6              # m/s
     gnss.max_speed_margin: 1.0       # m; tighter than rowcrop's 5 m since we run RTK
 
     # Single-antenna heading from direction of travel. Mowing speed is slow, so
