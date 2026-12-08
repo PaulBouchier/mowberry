@@ -59,7 +59,7 @@ fusioncore:
     # gnss.continuity_max_m: 0.0
 
     # Antenna position relative to base_footprint (x fwd, y left, z up), metres.
-    # TODO: MEASURE AND SET THESE. A wrong lever arm shows up as heading error
+    # DONE: MEASURE AND SET THESE. A wrong lever arm shows up as heading error
     # that grows with turn rate. Explicit values (even 0.0) are used as-is.
     # Alternative: delete these three lines and FusionCore resolves the arm
     # from TF base_footprint -> "ubx" (the NavSatFix frame_id), which needs a
@@ -72,7 +72,6 @@ fusioncore:
     gnss.fix2_topic: ""
 
     # Physical plausibility gate: max_speed * gap + margin.
-    # TODO: set to Mowberry's real top speed (linorobot2 max linear vel).
     gnss.max_speed: 0.6              # m/s
     gnss.max_speed_margin: 1.0       # m; tighter than rowcrop's 5 m since we run RTK
 
