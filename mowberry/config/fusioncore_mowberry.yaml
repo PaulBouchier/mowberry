@@ -85,8 +85,13 @@ fusioncore:
     # run after startup.
     gnss.track_heading_enabled: true
     gnss.track_heading_min_speed: 0.15    # m/s
-    gnss.track_heading_max_yaw_rate: 0.3  # rad/s
+    gnss.track_heading_max_yaw_rate: 0.3  # rad/s; ignored while the angle gate below is on
     gnss.track_heading_min_dist: 3.0      # m
+    # Reject a track-heading window if the raw gyro integrates more than this much
+    # turn across it. Replaces the instantaneous max_yaw_rate check, which let a
+    # slow (0.23-0.30 rad/s) ~25 deg turn through on 2026-12-10 and fused a bearing
+    # 27 deg wrong, and which also discarded windows on brief steering wiggles.
+    gnss.track_heading_max_window_turn_deg: 5.0
 
     # ---------------------------------------------------------------
     # Outlier rejection and coast
@@ -137,7 +142,10 @@ fusioncore:
     ukf.q_velocity: 0.1
     ukf.q_angular_vel: 0.1
     ukf.q_acceleration: 1.0
-    ukf.q_gyro_bias: 1.0e-5
+    # BNO085 outputs calibrated gyro (reads 0.000 rad/s parked). At 1e-5 the filter
+    # turned heading corrections into a fake yaw gyro bias (~0.016 rad/s on
+    # 2026-12-10), so yaw drifted ~1 deg/s on straight runs after every correction.
+    ukf.q_gyro_bias: 1.0e-8
     ukf.q_accel_bias: 1.0e-5
     ukf.q_encoder_wz_bias: 1.0e-7
 
