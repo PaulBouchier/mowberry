@@ -67,6 +67,11 @@ fusioncore:
     gnss.lever_arm_x: 0.03
     gnss.lever_arm_y: 0.0
     gnss.lever_arm_z: 0.330
+    # Apply the lever arm from the first fix instead of waiting for heading
+    # validation (5 m of straight, steady driving). With RTK-grade fixes the
+    # antenna offset makes yaw observable from startup; Mahalanobis gating
+    # (outlier_rejection) guards against a bad initial heading.
+    gnss.apply_lever_arm_pre_heading: true
 
     gnss.heading_topic: ""
     gnss.fix2_topic: ""
